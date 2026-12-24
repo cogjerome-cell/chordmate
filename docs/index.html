@@ -1,0 +1,142 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Chordmate is a guitar chord companion for worship musicians. Download Chordmate for Android.">
+  <meta name="keywords" content="Chordmate, guitar chords, worship music, guitar app, Android">
+  <meta name="author" content="Jerome Carolino">
+  <title>Chordmate | Your Guitar Companion</title>
+  <meta name="theme-color" content="#101827">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #101827;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 24px 8%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 22px;
+      font-weight: bold;
+    }
+    .logo {
+      background: #22c55e;
+      color: #101827;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+    }
+    main {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 55px 20px 80px;
+    }
+    .content { max-width: 720px; }
+    .tag {
+      color: #4ade80;
+      letter-spacing: 3px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    h1 {
+      font-size: clamp(44px, 8vw, 76px);
+      margin: 18px 0;
+    }
+    h1 span { color: #4ade80; }
+    p {
+      color: #cbd5e1;
+      font-size: 18px;
+      line-height: 1.7;
+    }
+    .buttons {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 32px;
+    }
+    .button {
+      display: inline-block;
+      padding: 16px 25px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    .download { background: #22c55e; color: #101827; }
+    .github { border: 1px solid #64748b; color: white; }
+    .features {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 45px;
+    }
+    .feature {
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 13px 18px;
+      border-radius: 10px;
+      color: #e2e8f0;
+    }
+    footer {
+      text-align: center;
+      padding: 25px;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">♪</div>
+    Chordmate
+  </header>
+
+  <main>
+    <div class="content">
+      <div class="tag">YOUR MUSIC COMPANION</div>
+      <h1>Play with <span>Chordmate.</span></h1>
+      <p>
+        Your guitar chord companion for music and worship.
+        Explore chords, work with songs, and enjoy making music.
+      </p>
+
+      <div class="buttons">
+        <a class="button download"
+           href="https://github.com/cogjerome-cell/chordmate/releases/latest/download/app-release.apk">
+          Download for Android
+        </a>
+        <a class="button github"
+           href="https://github.com/cogjerome-cell/chordmate">
+          View on GitHub
+        </a>
+      </div>
+
+      <div class="features">
+        <div class="feature">🎸 Guitar Chords</div>
+        <div class="feature">🎵 Songs</div>
+        <div class="feature">🎚️ Audio Tools</div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Chordmate © 2026 · Created by Jerome Carolino
+    <br><br>
+    Android download only. iPhone version is not currently available.
+  </footer>
+</body>
+</html>
