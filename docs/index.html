@@ -3,140 +3,426 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Chordmate is a guitar chord companion for worship musicians. Download Chordmate for Android.">
-  <meta name="keywords" content="Chordmate, guitar chords, worship music, guitar app, Android">
-  <meta name="author" content="Jerome Carolino">
-  <title>Chordmate | Your Guitar Companion</title>
-  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Chordmate is your guitar companion for chords, songs, audio mixing and guitar tuning. Download for Android.">
+  <meta name="theme-color" content="#ffffff">
+  <title>Chordmate – Your Guitar Companion</title>
+
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
     body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #101827;
-      color: #f8fafc;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #101d42;
+      background: #fff;
+      line-height: 1.6;
     }
+
+    a { text-decoration: none; }
+
+    .container {
+      width: min(1160px, 90%);
+      margin: auto;
+    }
+
     header {
-      padding: 24px 8%;
+      height: 82px;
       display: flex;
       align-items: center;
-      gap: 12px;
-      font-size: 22px;
-      font-weight: bold;
+      background: #fff;
+      border-bottom: 1px solid #e8edf7;
     }
-    .logo {
-      background: #22c55e;
-      color: #101827;
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      display: grid;
-      place-items: center;
-      font-size: 24px;
+
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 25px;
     }
-    main {
-      flex: 1;
-      display: grid;
-      place-items: center;
-      text-align: center;
-      padding: 55px 20px 80px;
+
+    .brand {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -1.5px;
+      color: #101d42;
     }
-    .content { max-width: 720px; }
-    .tag {
-      color: #4ade80;
-      letter-spacing: 3px;
+
+    .brand span { color: #1261e8; }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .nav-links a {
+      color: #253456;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .nav-links a:hover { color: #1261e8; }
+
+    .download-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #1258df;
+      color: white;
+      padding: 14px 23px;
+      border-radius: 30px;
+      font-size: 15px;
+      font-weight: 700;
+      transition: .2s;
+    }
+
+    .download-btn:hover {
+      background: #0c43b5;
+      transform: translateY(-2px);
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(115deg, #f8fbff 0%, #eaf2ff 65%, #d6e6ff 100%);
+      min-height: 550px;
+      display: flex;
+      align-items: center;
+    }
+
+    .hero-content {
+      width: 55%;
+      padding: 75px 0;
+      position: relative;
+      z-index: 2;
+    }
+
+    .eyebrow {
+      color: #1261e8;
       font-size: 12px;
-      font-weight: bold;
+      font-weight: 800;
+      letter-spacing: 2px;
+      margin-bottom: 15px;
     }
+
     h1 {
-      font-size: clamp(44px, 8vw, 76px);
-      margin: 18px 0;
+      font-size: clamp(48px, 6vw, 76px);
+      line-height: 1.05;
+      letter-spacing: -3px;
+      margin-bottom: 18px;
     }
-    h1 span { color: #4ade80; }
-    p {
-      color: #cbd5e1;
-      font-size: 18px;
-      line-height: 1.7;
+
+    h1 span { color: #1261e8; }
+
+    .subtitle {
+      font-size: 23px;
+      font-weight: 700;
+      color: #34466f;
+      margin-bottom: 18px;
     }
-    .buttons {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-top: 32px;
+
+    .description {
+      max-width: 470px;
+      color: #586783;
+      font-size: 17px;
+      margin-bottom: 30px;
     }
-    .button {
-      display: inline-block;
-      padding: 16px 25px;
-      border-radius: 12px;
-      text-decoration: none;
-      font-weight: bold;
+
+    .hero-art {
+      position: absolute;
+      right: 1%;
+      bottom: -45px;
+      width: 46%;
+      max-width: 530px;
+      opacity: .95;
     }
-    .download { background: #22c55e; color: #101827; }
-    .github { border: 1px solid #64748b; color: white; }
+
+    .hero-art svg { width: 100%; height: auto; }
+
     .features {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 45px;
-    }
-    .feature {
-      background: #1e293b;
-      border: 1px solid #334155;
-      padding: 13px 18px;
-      border-radius: 10px;
-      color: #e2e8f0;
-    }
-    footer {
+      padding: 75px 0 90px;
       text-align: center;
-      padding: 25px;
-      color: #94a3b8;
+    }
+
+    .section-title {
+      font-size: 39px;
+      letter-spacing: -1.5px;
+      margin-bottom: 8px;
+    }
+
+    .section-line {
+      width: 65px;
+      height: 4px;
+      background: #1261e8;
+      border-radius: 5px;
+      margin: 0 auto 42px;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+
+    .feature-card {
+      background: #f4f7fd;
+      border: 1px solid #e8eefb;
+      border-radius: 18px;
+      padding: 30px 18px;
+      transition: .2s;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 12px 30px rgba(30, 70, 140, .09);
+    }
+
+    .feature-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 17px;
+      color: #1261e8;
+    }
+
+    .feature-card h3 {
+      font-size: 19px;
+      margin-bottom: 7px;
+    }
+
+    .feature-card p {
+      font-size: 14px;
+      color: #64718b;
+    }
+
+    .about {
+      padding: 55px 20px;
+      background: #101d42;
+      color: #fff;
+      text-align: center;
+    }
+
+    .about p {
+      color: #c5d1e9;
+      max-width: 570px;
+      margin: 12px auto 0;
+    }
+
+    footer {
+      background: #0b1531;
+      color: #aab8d4;
+      padding: 22px 0;
+      text-align: center;
       font-size: 13px;
+    }
+
+    @media (max-width: 760px) {
+      header { height: auto; padding: 17px 0; }
+
+      nav { flex-wrap: wrap; }
+
+      .brand { font-size: 26px; }
+
+      .nav-links { display: none; }
+
+      .download-btn {
+        padding: 11px 16px;
+        font-size: 13px;
+      }
+
+      .hero { min-height: 0; }
+
+      .hero-content {
+        width: 100%;
+        padding: 65px 0 290px;
+      }
+
+      h1 { font-size: 52px; }
+
+      .subtitle { font-size: 19px; }
+
+      .description { font-size: 15px; }
+
+      .hero-art {
+        width: 75%;
+        right: -5%;
+        bottom: -35px;
+      }
+
+      .features { padding: 55px 0; }
+
+      .section-title { font-size: 32px; }
+
+      .feature-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+
+      .feature-card { padding: 23px 10px; }
+
+      .feature-card h3 { font-size: 16px; }
+
+      .feature-card p { font-size: 13px; }
+    }
+
+    @media (max-width: 380px) {
+      .feature-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
+
 <body>
-  <header>
-    <div class="logo">♪</div>
-    Chordmate
-  </header>
 
-  <main>
-    <div class="content">
-      <div class="tag">YOUR MUSIC COMPANION</div>
-      <h1>Play with <span>Chordmate.</span></h1>
-      <p>
-        Your guitar chord companion for music and worship.
-        Explore chords, work with songs, and enjoy making music.
-      </p>
+<header>
+  <nav class="container">
+    <a class="brand" href="#">Chord<span>mate.</span></a>
 
-      <div class="buttons">
-        <a class="button download"
+    <div class="nav-links">
+      <a href="#">Home</a>
+      <a href="#features">Features</a>
+      <a href="#about">About</a>
+    </div>
+
+    <a class="download-btn"
+       href="https://github.com/cogjerome-cell/chordmate/releases/latest/download/app-release.apk">
+      ↓ &nbsp; Download APK
+    </a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="container">
+      <div class="hero-content">
+        <div class="eyebrow">YOUR MUSIC COMPANION</div>
+
+        <h1>Chord<span>mate</span></h1>
+
+        <div class="subtitle">Your Guitar Companion</div>
+
+        <p class="description">
+          Everything you need to play.
+          Your guitar chords, songs, and audio tools
+          in one simple app.
+        </p>
+
+        <a class="download-btn"
            href="https://github.com/cogjerome-cell/chordmate/releases/latest/download/app-release.apk">
-          Download for Android
+          ↓ &nbsp; Download for Android
         </a>
-        <a class="button github"
-           href="https://github.com/cogjerome-cell/chordmate">
-          View on GitHub
-        </a>
-      </div>
-
-      <div class="features">
-        <div class="feature">🎸 Guitar Chords</div>
-        <div class="feature">🎵 Songs</div>
-        <div class="feature">🎚️ Audio Tools</div>
       </div>
     </div>
-  </main>
 
-  <footer>
-    Chordmate © 2026 · Created by Jerome Carolino
-    <br><br>
-    Android download only. iPhone version is not currently available.
-  </footer>
+    <div class="hero-art">
+      <svg viewBox="0 0 500 600" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#e8b77b"/>
+            <stop offset="55%" stop-color="#bd793d"/>
+            <stop offset="100%" stop-color="#82451f"/>
+          </linearGradient>
+          <linearGradient id="neck" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#38251e"/>
+            <stop offset="50%" stop-color="#795037"/>
+            <stop offset="100%" stop-color="#241914"/>
+          </linearGradient>
+        </defs>
+
+        <path d="M265 0 L365 0 L325 335 L225 335 Z" fill="url(#neck)"/>
+        <path d="M275 0 L285 335 M300 0 L300 335 M325 0 L315 335"
+              stroke="#d8c3a0" stroke-width="2" opacity=".8"/>
+        <path d="M340 0 L450 0 L410 345 L300 345 Z"
+              fill="#191919" opacity=".15"/>
+
+        <path d="M220 260
+          C155 200 55 225 45 330
+          C-5 415 40 550 145 570
+          C245 610 375 555 390 450
+          C410 360 340 290 270 305
+          C250 280 240 270 220 260 Z"
+          fill="url(#wood)" stroke="#a66b37" stroke-width="8"/>
+
+        <path d="M220 260
+          C155 200 55 225 45 330
+          C-5 415 40 550 145 570
+          C245 610 375 555 390 450
+          C410 360 340 290 270 305
+          C250 280 240 270 220 260 Z"
+          fill="none" stroke="#f2d4a5" stroke-width="3"/>
+
+        <circle cx="215" cy="405" r="75" fill="#241913"/>
+        <circle cx="215" cy="405" r="82" fill="none" stroke="#e9c18e" stroke-width="7"/>
+        <circle cx="215" cy="405" r="90" fill="none" stroke="#9c612e" stroke-width="3"/>
+
+        <path d="M160 530 L270 530 L260 548 L170 548 Z" fill="#292321"/>
+
+        <path d="M245 0 L220 540 M270 0 L245 540 M295 0 L270 540
+                 M320 0 L295 540 M345 0 L320 540 M370 0 L345 540"
+              stroke="#f5e6ca" stroke-width="1.6" opacity=".9"/>
+      </svg>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <div class="container">
+      <h2 class="section-title">Features</h2>
+      <div class="section-line"></div>
+
+      <div class="feature-grid">
+
+        <article class="feature-card">
+          <svg class="feature-icon" viewBox="0 0 48 48" fill="none"
+               stroke="currentColor" stroke-width="3" stroke-linecap="round">
+            <path d="M8 7V41 M18 7V41 M30 7V41 M40 7V41"/>
+            <path d="M5 14H43 M5 24H43 M5 34H43"/>
+          </svg>
+          <h3>Guitar Chords</h3>
+          <p>Explore and play chords.</p>
+        </article>
+
+        <article class="feature-card">
+          <svg class="feature-icon" viewBox="0 0 48 48" fill="currentColor">
+            <path d="M19 8V32.5C16.8 31.1 13.7 31 11 32.2C7 34 5 37.4 6.5 40.4C8 43.5 12.4 44 16.3 42.2C19.7 40.6 21 38.1 21 35V17L39 12V29.5C36.8 28.1 33.7 28 31 29.2C27 31 25 34.4 26.5 37.4C28 40.5 32.4 41 36.3 39.2C39.7 37.6 41 35.1 41 32V5L19 11V8Z"/>
+          </svg>
+          <h3>Online Songs</h3>
+          <p>Browse your songs.</p>
+        </article>
+
+        <article class="feature-card">
+          <svg class="feature-icon" viewBox="0 0 48 48" fill="none"
+               stroke="currentColor" stroke-width="4" stroke-linecap="round">
+            <path d="M10 7V41 M24 7V41 M38 7V41"/>
+            <path d="M5 17H15 M19 29H29 M33 14H43"/>
+          </svg>
+          <h3>Audio Mixer</h3>
+          <p>Mix and manage audio.</p>
+        </article>
+
+        <article class="feature-card">
+          <svg class="feature-icon" viewBox="0 0 48 48" fill="none"
+               stroke="currentColor" stroke-width="3.5" stroke-linecap="round">
+            <path d="M4 20V28 M12 13V35 M20 7V41 M28 14V34 M36 10V38 M44 20V28"/>
+          </svg>
+          <h3>Guitar Tuner</h3>
+          <p>Tune your guitar.</p>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="about" id="about">
+    <div class="container">
+      <h2>Music is better with Chordmate.</h2>
+      <p>Your guitar companion for playing, learning, and enjoying music.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  © 2026 Chordmate. All rights reserved.
+</footer>
+
 </body>
 </html>
