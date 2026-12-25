@@ -6,7 +6,7 @@ import FlutterMacOS
 import Foundation
 
 import audio_session
-import file_picker_darwin
+import file_picker
 import just_audio
 import record_darwin
 import shared_preferences_foundation

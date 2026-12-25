@@ -1,4 +1,4 @@
-
+﻿
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -253,14 +253,17 @@ class _OnlineSongsPageState extends State<OnlineSongsPage> {
 
   void showLyricsDetails(Map<String, dynamic> lyric) {
     final match = findFretworkMatch(lyric);
-    final chords = match == null ? <String>[] : getSongChords(match);
+    final chords =
+        match == null ? <String>[] : getSongChords(match);
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF1B1B1B),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(22),
+        ),
       ),
       builder: (sheetContext) {
         return LyricsDetailsSheet(
@@ -268,7 +271,14 @@ class _OnlineSongsPageState extends State<OnlineSongsPage> {
           lyrics: lyricsText(lyric),
           chords: chords,
           chordDatabase: chordDatabase,
-          onAddSong: () => addLyricsSong(lyric, match, chords),
+          onAddSong: (editedLyrics) {
+            addLyricsSong(
+              lyric,
+              match,
+              chords,
+              editedLyrics: editedLyrics,
+            );
+          },
         );
       },
     );
@@ -277,38 +287,34 @@ class _OnlineSongsPageState extends State<OnlineSongsPage> {
   void addLyricsSong(
     Map<String, dynamic> lyric,
     Map<String, dynamic>? fretworkMatch,
-    List<String> chords,
-  ) {
-    final title = (lyric['trackName'] ?? 'Unknown Song').toString();
-    final artist = (lyric['artistName'] ?? 'Unknown Artist').toString();
-    final lyrics = lyricsText(lyric);
+    List<String> chords, {
+    String? editedLyrics,
+  }) {
+    final title =
+        (lyric['trackName'] ?? 'Unknown Song').toString();
+    final artist =
+        (lyric['artistName'] ?? 'Unknown Artist').toString();
+    final lyrics = editedLyrics ?? lyricsText(lyric);
     final key = fretworkMatch?['key']?.toString() ?? 'C';
-
-    // Chords are included only as a separate available-chords list.
-    // LRCLIB does not provide chord positions inside the lyrics.
-    final savedText = chords.isEmpty
-        ? lyrics
-        : 'Available chords: ${chords.join('  ')}\n\n$lyrics';
 
     widget.onAddSong(
       title,
       artist,
       'https://lrclib.net/',
       key,
-      savedText,
+      lyrics,
     );
 
     Navigator.pop(context);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$title lyrics added to My Songs.'),
+        content: Text('$title added to My Songs.'),
         backgroundColor: Colors.green.shade700,
       ),
     );
   }
-
-  Future<void> openUltimateGuitarSearch() async {
+Future<void> openUltimateGuitarSearch() async {
     final query = searchController.text.trim();
     if (query.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -482,31 +488,114 @@ class _OnlineSongsPageState extends State<OnlineSongsPage> {
     return raw.map((item) => item.toString()).toList();
   }
 
-  void addSong(Map<String, dynamic> song) {
-    final title = song['title']?.toString() ?? 'Unknown Song';
-
+  Future<void> addSong(Map<String, dynamic> song) async {
+    final title = song['title']?.toString().trim() ?? 'Unknown Song';
     final key = song['key']?.toString() ?? 'C';
     final chords = getSongChords(song);
-    final chordsAndLyrics = chords.isEmpty
-        ? ''
-        : 'Available chords:\\n${chords.join('  ')}';
 
-    widget.onAddSong(
-      title,
-      'Traditional',
-      sourceUrl,
-      key,
-      chordsAndLyrics,
-    );
+    if (title.isEmpty || title == 'Unknown Song') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This song has no valid title.')),
+      );
+      return;
+    }
 
-    Navigator.pop(context);
+    // Fretwork contains chord names/diagrams, not lyric text.
+    // Fetch matching lyrics from LRCLIB before adding the song.
+    try {
+      final uri = Uri.https(
+        'lrclib.net',
+        '/api/search',
+        {'q': title},
+      );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$title added to My Songs.'),
-        backgroundColor: Colors.green.shade700,
-      ),
-    );
+      final response = await http.get(
+        uri,
+        headers: const {
+          'X-User-Agent':
+              'Chordmate/1.0 (https://github.com/cogjerome-cell/chordmate)',
+          'Accept': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 25));
+
+      if (response.statusCode == 429) {
+        throw Exception('Lyrics service rate limit reached. Please wait and try again.');
+      }
+      if (response.statusCode != 200) {
+        throw Exception('Lyrics lookup failed (${response.statusCode}).');
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List) {
+        throw const FormatException('Unexpected lyrics response.');
+      }
+
+      final normalizedTitle = title.toLowerCase().replaceAll(
+        RegExp(r'[^a-z0-9]+'),
+        '',
+      );
+
+      Map<String, dynamic>? match;
+      for (final item in decoded.whereType<Map>()) {
+        final candidate = Map<String, dynamic>.from(item);
+        final candidateTitle =
+            (candidate['trackName'] ?? '').toString().toLowerCase().replaceAll(
+              RegExp(r'[^a-z0-9]+'),
+              '',
+            );
+        final hasLyrics =
+            (candidate['plainLyrics']?.toString().trim().isNotEmpty ?? false) ||
+            (candidate['syncedLyrics']?.toString().trim().isNotEmpty ?? false);
+
+        if (candidateTitle == normalizedTitle && hasLyrics) {
+          match = candidate;
+          break;
+        }
+      }
+
+      if (match == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'No matching lyrics found for "$title". Search it in Online Lyrics or import a ChordPro file. The song was not added.',
+            ),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+        return;
+      }
+
+      final lyrics = lyricsText(match);
+      if (lyrics.isEmpty) {
+        throw Exception('The matched result did not contain readable lyrics.');
+      }
+
+      final chordHeader = chords.isEmpty
+          ? 'No chord list available from Fretwork.'
+          : 'Available chords: ${chords.join('  ')}';
+
+      final chordsAndLyrics = '$chordHeader\n\n$lyrics';
+
+      widget.onAddSong(
+        title,
+        (match['artistName'] ?? 'Unknown Artist').toString(),
+        sourceUrl,
+        key,
+        chordsAndLyrics,
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not add "$title": ${e.toString().replaceFirst('Exception: ', '')}'),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
   }
 
   void showSongDetails(Map<String, dynamic> song) {
@@ -772,7 +861,7 @@ class _OnlineSongsPageState extends State<OnlineSongsPage> {
                                 subtitle: Text(
                                   '$artist\n'
                                   '${hasLyrics ? 'Lyrics available' : 'No lyrics text'}'
-                                  '${chords.isNotEmpty ? '  •  Chords: ${chords.join(', ')}' : '  •  No matching Fretwork chord set'}',
+                                  '${chords.isNotEmpty ? '  â€¢  Chords: ${chords.join(', ')}' : '  â€¢  No matching Fretwork chord set'}',
                                   style: const TextStyle(
                                     color: Colors.white60,
                                     height: 1.5,
@@ -835,7 +924,7 @@ class _OnlineSongsPageState extends State<OnlineSongsPage> {
                                   padding: const EdgeInsets.only(top: 6),
                                   child: Text(
                                     'Key: ${song['key'] ?? 'N/A'}'
-                                    '  •  ${song['time_signature'] ?? 'N/A'}'
+                                    '  â€¢  ${song['time_signature'] ?? 'N/A'}'
                                     '\nDifficulty: ${song['difficulty'] ?? 'N/A'}'
                                     '\nChords: ${chords.join(', ')}',
                                     style: const TextStyle(
@@ -1043,12 +1132,12 @@ class SongDetailsSheet extends StatelessWidget {
   }
 }
 
-class LyricsDetailsSheet extends StatelessWidget {
+class LyricsDetailsSheet extends StatefulWidget {
   final Map<String, dynamic> lyric;
   final String lyrics;
   final List<String> chords;
   final Map<String, Map<String, dynamic>> chordDatabase;
-  final VoidCallback onAddSong;
+  final ValueChanged<String> onAddSong;
 
   const LyricsDetailsSheet({
     super.key,
@@ -1060,16 +1149,51 @@ class LyricsDetailsSheet extends StatelessWidget {
   });
 
   @override
+  State<LyricsDetailsSheet> createState() => _LyricsDetailsSheetState();
+}
+
+class _LyricsDetailsSheetState extends State<LyricsDetailsSheet> {
+  late final TextEditingController lyricsController;
+
+  @override
+  void initState() {
+    super.initState();
+    lyricsController = TextEditingController(text: widget.lyrics);
+  }
+
+  @override
+  void dispose() {
+    lyricsController.dispose();
+    super.dispose();
+  }
+
+  void insertChord(String chord) {
+    final text = lyricsController.text;
+    final selection = lyricsController.selection;
+
+    final start = selection.isValid ? selection.start : text.length;
+    final end = selection.isValid ? selection.end : text.length;
+
+    final updated = text.replaceRange(start, end, '[$chord]');
+    final cursor = start + chord.length + 2;
+
+    lyricsController.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: cursor),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final title = lyric['trackName']?.toString() ?? 'Unknown title';
-    final artist = lyric['artistName']?.toString() ?? 'Unknown artist';
+    final title = widget.lyric['trackName']?.toString() ?? 'Unknown title';
+    final artist = widget.lyric['artistName']?.toString() ?? 'Unknown artist';
 
     return SafeArea(
       child: DraggableScrollableSheet(
         expand: false,
-        initialChildSize: 0.88,
+        initialChildSize: 0.90,
         minChildSize: 0.55,
-        maxChildSize: 0.96,
+        maxChildSize: 0.97,
         builder: (context, scrollController) {
           return ListView(
             controller: scrollController,
@@ -1101,32 +1225,41 @@ class LyricsDetailsSheet extends StatelessWidget {
               ),
               const Divider(color: Colors.white24, height: 30),
               const Text(
-                'AVAILABLE CHORDS',
+                'AVAILABLE CHORDS — TAP TO INSERT',
                 style: TextStyle(
                   color: Colors.orange,
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
                 ),
               ),
-              const SizedBox(height: 8),
-              if (chords.isEmpty)
+              const SizedBox(height: 10),
+              if (widget.chords.isEmpty)
                 const Text(
-                  'No matching chord arrangement was found in the Fretwork library. The lyrics below do not contain chord placements.',
+                  'Walang matching Fretwork chord list. Maaari ka pa ring mag-type ng ChordPro tags, halimbawa [C] o [G].',
                   style: TextStyle(color: Colors.white60, height: 1.5),
                 )
               else
-                Text(
-                  chords.join('   •   '),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    height: 1.6,
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: widget.chords.map((chord) {
+                    return ActionChip(
+                      label: Text(
+                        chord,
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      backgroundColor: Colors.orange,
+                      onPressed: () => insertChord(chord),
+                    );
+                  }).toList(),
                 ),
-              if (chords.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                ...chords.map((symbol) {
-                  final chord = chordDatabase[symbol];
+              if (widget.chords.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                ...widget.chords.map((symbol) {
+                  final chord = widget.chordDatabase[symbol];
                   if (chord == null || chord['shapes'] is! List) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -1157,27 +1290,56 @@ class LyricsDetailsSheet extends StatelessWidget {
               ],
               const Divider(color: Colors.white24, height: 30),
               const Text(
-                'LYRICS',
+                'EDIT LYRICS + CHORD POSITIONS',
                 style: TextStyle(
                   color: Colors.orange,
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
                 ),
               ),
+              const SizedBox(height: 8),
+              const Text(
+                'I-tap ang lyrics kung saan dapat ilagay ang chord, pagkatapos i-tap ang chord button sa itaas. Halimbawa: [C]Amazing [G]grace.',
+                style: TextStyle(color: Colors.white60, height: 1.5),
+              ),
               const SizedBox(height: 10),
-              SelectableText(
-                lyrics.isEmpty ? 'Lyrics are not available for this result.' : lyrics,
+              TextField(
+                controller: lyricsController,
+                keyboardType: TextInputType.multiline,
+                minLines: 10,
+                maxLines: null,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
                   height: 1.7,
+                  fontFamily: 'monospace',
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Ilagay ang lyrics at chord tags dito...',
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  filled: true,
+                  fillColor: const Color(0xFF292929),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.white24),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.white24),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.orange),
+                  ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               ElevatedButton.icon(
-                onPressed: lyrics.isEmpty ? null : onAddSong,
+                onPressed: lyricsController.text.trim().isEmpty
+                    ? null
+                    : () => widget.onAddSong(lyricsController.text),
                 icon: const Icon(Icons.library_add),
-                label: const Text('ADD LYRICS TO MY SONGS'),
+                label: const Text('SAVE CHORDS + LYRICS TO MY SONGS'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orange,
                   foregroundColor: Colors.black,
@@ -1186,9 +1348,13 @@ class LyricsDetailsSheet extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Lyrics source: LRCLIB. Chord diagrams, when available, are from the Fretwork Open Guitar Dataset. LRCLIB does not provide chord placements.',
+                'Lyrics source: LRCLIB. Chord diagrams, when available, are from the Fretwork Open Guitar Dataset. Chord placements are added by editing the lyrics above.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.5),
+                style: TextStyle(
+                  color: Colors.white38,
+                  fontSize: 10,
+                  height: 1.5,
+                ),
               ),
             ],
           );
@@ -1197,7 +1363,6 @@ class LyricsDetailsSheet extends StatelessWidget {
     );
   }
 }
-
 class ChordShapeCard extends StatelessWidget {
   final String chordName;
   final Map<String, dynamic> shape;
@@ -1391,3 +1556,5 @@ class ChordDiagramPainter extends CustomPainter {
     return true;
   }
 }
+
+

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+﻿import 'package:flutter/foundation.dart' show kIsWeb;
 import 'audio_mixer_page.dart';
 import 'online_songs_page.dart';
 import 'dart:async';
@@ -19,6 +19,27 @@ const Color cardBlack = Color(0xFF242424);
 const Color orange = Color(0xFFFF8A00);
 const Color mutedWhite = Colors.white54;
 
+// Built-in songs are bundled with the app and are available offline.
+Future<List<Song>> loadBuiltInSongs() async {
+  final raw = await rootBundle.loadString('assets/songs/built_in_songs.json');
+  final decoded = jsonDecode(raw.replaceFirst('\uFEFF', ''));
+  if (decoded is! List) {
+    throw const FormatException('Built-in song data must be a JSON list.');
+  }
+  return decoded
+      .whereType<Map>()
+      .map((item) => Song.fromJson(Map<String, dynamic>.from(item)))
+      .map((song) => Song(
+            title: song.title,
+            artist: song.artist,
+            key: song.key,
+            lyrics: song.lyrics,
+            referenceUrl: song.referenceUrl,
+            favorite: song.favorite,
+            isUserAdded: false,
+          ))
+      .toList();
+}
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ChordmateApp());
@@ -319,18 +340,6 @@ Future<void> loadSongs() async {
         }
       }
 
-      if (webSongs.isEmpty) {
-        webSongs.add(
-          Song(
-            title: 'The Blessing',
-            artist: 'Kari Jobe feat. Cody Carnes',
-            key: 'G',
-            lyrics: '',
-            referenceUrl:
-                'https://tabs.ultimate-guitar.com/tab/elevation-worship/the-blessing-chords-3014201',
-          ),
-        );
-      }
 
       songs
         ..clear()
@@ -369,18 +378,6 @@ Future<void> loadSongs() async {
           }
         }
 
-        if (migratedSongs.isEmpty) {
-          migratedSongs.add(
-            Song(
-              title: 'The Blessing',
-              artist: 'Kari Jobe feat. Cody Carnes',
-              key: 'G',
-              lyrics: '',
-              referenceUrl:
-                  'https://tabs.ultimate-guitar.com/tab/elevation-worship/the-blessing-chords-3014201',
-            ),
-          );
-        }
 
         await database.replaceAllSongs(migratedSongs);
         await database.markLegacyMigrationComplete();
@@ -390,6 +387,18 @@ Future<void> loadSongs() async {
         ..clear()
         ..addAll(await database.getAllSongs());
     }
+
+    // Merge bundled songs without deleting or overwriting existing songs.
+    final builtIns = await loadBuiltInSongs();
+    for (final builtIn in builtIns) {
+      final exists = songs.any((song) =>
+          song.title.trim().toLowerCase() == builtIn.title.trim().toLowerCase() &&
+          song.artist.trim().toLowerCase() == builtIn.artist.trim().toLowerCase());
+      if (!exists) songs.add(builtIn);
+    }
+
+    // Persist the merged list so built-in favorites are stored with user songs.
+    await saveSongs();
   } catch (e) {
     debugPrint('Error loading songs: $e');
   }
@@ -419,16 +428,59 @@ Future<void> saveSongs() async {
     String key,
     String chordsAndLyrics,
   ) async {
-    final exists = songs.any((song) {
-      return song.title.trim().toLowerCase() ==
-              title.trim().toLowerCase() &&
-          song.artist.trim().toLowerCase() ==
-              artist.trim().toLowerCase();
+    final cleanTitle = title.trim();
+    final cleanArtist = artist.trim();
+    final cleanContent = chordsAndLyrics.trim();
+
+    if (cleanTitle.isEmpty || cleanContent.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cannot add this song because its lyrics/content are empty.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final existingIndex = songs.indexWhere((song) {
+      final sameTitle = song.title.trim().toLowerCase() ==
+          cleanTitle.toLowerCase();
+      final sameArtist = song.artist.trim().toLowerCase() ==
+          cleanArtist.toLowerCase();
+      // Older Fretwork entries used the placeholder artist "Traditional".
+      // Match an empty placeholder by title so it can be repaired.
+      return sameTitle && (sameArtist || song.lyrics.trim().isEmpty);
     });
 
-    if (exists) {
-      if (!mounted) return;
+    if (existingIndex >= 0) {
+      final existing = songs[existingIndex];
 
+      // Replace an older empty placeholder instead of blocking the repaired song
+      // as a duplicate. Preserve the user's favorite state.
+      if (existing.lyrics.trim().isEmpty) {
+        setState(() {
+          existing.artist = cleanArtist;
+          existing.key = normalizeKey(key);
+          existing.lyrics = cleanContent;
+          existing.referenceUrl = referenceUrl;
+          existing.isUserAdded = true;
+          selectedTab = 1;
+        });
+
+        await saveSongs();
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$cleanTitle updated with lyrics!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        return;
+      }
+
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('This song is already in your library.'),
@@ -439,10 +491,10 @@ Future<void> saveSongs() async {
     }
 
     final newSong = Song(
-      title: title,
-      artist: artist,
+      title: cleanTitle,
+      artist: cleanArtist,
       key: normalizeKey(key),
-      lyrics: chordsAndLyrics,
+      lyrics: cleanContent,
       referenceUrl: referenceUrl,
       isUserAdded: true,
     );
@@ -458,7 +510,7 @@ Future<void> saveSongs() async {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$title added to My Songs!'),
+        content: Text('$cleanTitle added to My Songs!'),
         backgroundColor: Colors.green,
       ),
     );
@@ -466,6 +518,10 @@ Future<void> saveSongs() async {
 
   List<Song> get displayedSongs {
     List<Song> result = List.from(songs);
+
+    if (selectedTab == 0) {
+      result = result.where((song) => !song.isUserAdded).toList();
+    }
 
     if (selectedTab == 1) {
       result = result.where((song) => song.isUserAdded).toList();
@@ -946,10 +1002,11 @@ void openAudioMixer() {
                 }
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Edit'),
-                ),
+                if (song.isUserAdded)
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Text('Edit'),
+                  ),
                 PopupMenuItem(
                   value: 'favorite',
                   child: Text(
@@ -958,10 +1015,11 @@ void openAudioMixer() {
                         : 'Add Favorite',
                   ),
                 ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete'),
-                ),
+                if (song.isUserAdded)
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete'),
+                  ),
               ],
             ),
             onTap: () {
@@ -1025,7 +1083,7 @@ void openAudioMixer() {
           ),
         ],
       ),
-      floatingActionButton: selectedTab == 3
+      floatingActionButton: (selectedTab == 0 || selectedTab == 3)
           ? null
           : FloatingActionButton(
               backgroundColor: orange,
@@ -1056,7 +1114,7 @@ void openAudioMixer() {
                   ),
                 Row(
                   children: [
-                    tabButton('All Songs', 0),
+                    tabButton('Built-in Songs', 0),
                     tabButton('My Songs', 1),
                     tabButton('Favorites', 2),
                     tabButton('Online', 3),
@@ -1077,6 +1135,7 @@ void openAudioMixer() {
 }
 
 // ==================================================
+// ==================================================
 // TRANSPOSE FUNCTIONS
 // ==================================================
 
@@ -1091,70 +1150,40 @@ const List<String> flatKeys = [
 ];
 
 const Map<String, int> noteValues = {
-  'C': 0,
-  'B#': 0,
-  'C#': 1,
-  'Db': 1,
-  'D': 2,
-  'D#': 3,
-  'Eb': 3,
-  'E': 4,
-  'Fb': 4,
-  'F': 5,
-  'E#': 5,
-  'F#': 6,
-  'Gb': 6,
-  'G': 7,
-  'G#': 8,
-  'Ab': 8,
-  'A': 9,
-  'A#': 10,
-  'Bb': 10,
-  'B': 11,
-  'Cb': 11,
+  'C': 0, 'B#': 0, 'C#': 1, 'Db': 1,
+  'D': 2, 'D#': 3, 'Eb': 3, 'E': 4,
+  'Fb': 4, 'F': 5, 'E#': 5, 'F#': 6,
+  'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8,
+  'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'Cb': 11,
 };
 
 String normalizeKey(String key) {
   final value = key.trim();
-
-  if (noteValues.containsKey(value)) return value;
-
-  return 'C';
+  return noteValues.containsKey(value) ? value : 'C';
 }
 
 String transposeNote(String note, int semitones) {
   final value = noteValues[note];
-
   if (value == null) return note;
-
   final newValue = (value + semitones % 12 + 12) % 12;
-  final useFlat = note.contains('b');
-
-  return useFlat ? flatKeys[newValue] : sharpKeys[newValue];
+  return note.contains('b') ? flatKeys[newValue] : sharpKeys[newValue];
 }
 
-final RegExp chordPattern =
-    RegExp(r'^([A-G](?:#|b)?)(.*)$');
+final RegExp chordPattern = RegExp(r'^([A-G](?:#|b)?)(.*)$');
 
 String transposeChord(String chord, int semitones) {
   final match = chordPattern.firstMatch(chord);
-
   if (match == null) return chord;
 
   final root = match.group(1)!;
   final rest = match.group(2)!;
+  var result = transposeNote(root, semitones);
 
-  String result = transposeNote(root, semitones);
-
-  if (rest.startsWith('/')) {
-    final bassMatch =
-        RegExp(r'^/([A-G](?:#|b)?)(.*)$').firstMatch(rest);
-
-    if (bassMatch != null) {
-      result += '/${transposeNote(bassMatch.group(1)!, semitones)}';
-      result += bassMatch.group(2)!;
-      return result;
-    }
+  final bassMatch = RegExp(r'^/([A-G](?:#|b)?)(.*)$').firstMatch(rest);
+  if (bassMatch != null) {
+    result += '/${transposeNote(bassMatch.group(1)!, semitones)}';
+    result += bassMatch.group(2)!;
+    return result;
   }
 
   return result + rest;
@@ -1162,45 +1191,51 @@ String transposeChord(String chord, int semitones) {
 
 bool isChordLine(String line) {
   final trimmed = line.trim();
-
   if (trimmed.isEmpty) return false;
-
-  final tokens = trimmed.split(RegExp(r'\s+'));
 
   final chordRegex = RegExp(
     r'^[A-G](?:#|b)?(?:m|maj|min|sus|dim|aug|add)?[0-9]*(?:sus[0-9]*)?(?:add[0-9]*)?(?:/[A-G](?:#|b)?)?$',
     caseSensitive: false,
   );
 
-  return tokens.every((token) => chordRegex.hasMatch(token));
+  return trimmed.split(RegExp(r'\s+')).every(
+    (token) => chordRegex.hasMatch(token),
+  );
 }
 
 String transposeLyrics(String lyrics, int semitones) {
+  if (semitones == 0) return lyrics;
+  final chordTag = RegExp(r'\[([A-G](?:#|b)?[^\]\r\n]*)\]');
+
   return lyrics.split('\n').map((line) {
-    final availableChordsPrefix = RegExp(
+    final available = RegExp(
       r'^(Available chords:\s*)(.*)$',
       caseSensitive: false,
     ).firstMatch(line);
 
-    if (availableChordsPrefix != null) {
-      final prefix = availableChordsPrefix.group(1)!;
-      final chordText = availableChordsPrefix.group(2)!;
-      final transposedChords = chordText.split(RegExp(r'(\s+)')).map((part) {
-        if (part.trim().isEmpty) return part;
-        return transposeChord(part, semitones);
-      }).join();
-      return '$prefix$transposedChords';
+    if (available != null) {
+      final prefix = available.group(1)!;
+      final chordText = available.group(2)!;
+      final transposed = chordText.splitMapJoin(
+        RegExp(r'\s+'),
+        onMatch: (m) => m.group(0)!,
+        onNonMatch: (part) =>
+            part.isEmpty ? part : transposeChord(part, semitones),
+      );
+      return '$prefix$transposed';
     }
 
     if (isChordLine(line)) {
-      return line.split(RegExp(r'(\s+)')).map((part) {
-        if (part.trim().isEmpty) return part;
-        return transposeChord(part, semitones);
-      }).join();
+      return line.splitMapJoin(
+        RegExp(r'\s+'),
+        onMatch: (m) => m.group(0)!,
+        onNonMatch: (part) =>
+            part.isEmpty ? part : transposeChord(part, semitones),
+      );
     }
 
     return line.replaceAllMapped(
-      RegExp(r'\[([A-G](?:#|b)?[^\]\r\n]*)\]'),
+      chordTag,
       (match) => '[${transposeChord(match.group(1)!, semitones)}]',
     );
   }).join('\n');
@@ -1214,6 +1249,7 @@ String formatChordProForDisplay(String source) {
 
   for (final line in source.split('\n')) {
     final matches = chordTag.allMatches(line).toList();
+
     if (matches.isEmpty) {
       output.add(line);
       continue;
@@ -1222,26 +1258,28 @@ String formatChordProForDisplay(String source) {
     final lyrics = StringBuffer();
     final chordRow = StringBuffer();
     var sourcePosition = 0;
-    var lyricLength = 0;
+    var lyricPosition = 0;
 
     for (final match in matches) {
       final before = line.substring(sourcePosition, match.start);
       lyrics.write(before);
-      lyricLength += before.length;
+      lyricPosition += before.length;
 
-      final chord = match.group(1)!;
-      final currentChordLength = chordRow.length;
-      if (currentChordLength < lyricLength) {
-        chordRow.write(' ' * (lyricLength - currentChordLength));
-      } else if (currentChordLength > lyricLength) {
+      while (chordRow.length < lyricPosition) {
         chordRow.write(' ');
       }
-      chordRow.write(chord);
+
+      // Keep chord labels separated if two chords share a lyric position.
+      if (chordRow.isNotEmpty && chordRow.length == lyricPosition) {
+        chordRow.write(' ');
+      }
+
+      chordRow.write(match.group(1)!);
       sourcePosition = match.end;
     }
 
-    final remaining = line.substring(sourcePosition);
-    lyrics.write(remaining);
+    lyrics.write(line.substring(sourcePosition));
+
     output
       ..add(chordRow.toString())
       ..add(lyrics.toString());
@@ -1249,9 +1287,8 @@ String formatChordProForDisplay(String source) {
 
   return output.join('\n');
 }
-
-// ==================================================
 // SONG DETAILS PAGE
+// ==================================================
 // ==================================================
 
 class SongPage extends StatefulWidget {
@@ -1848,3 +1885,8 @@ class _TunerPageState extends State<TunerPage> {
     );
   }
 }
+
+
+
+
+
