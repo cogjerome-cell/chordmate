@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'audio_mixer_page.dart';
 import 'online_songs_page.dart';
 import 'dart:async';
@@ -290,9 +291,57 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     loadSongs();
   }
+  
+Future<void> loadSongs() async {
+  try {
+    if (kIsWeb) {
+      // WEB STORAGE
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList('chordmate_songs');
 
-  Future<void> loadSongs() async {
-    try {
+      final webSongs = <Song>[];
+
+      if (saved != null) {
+        for (final item in saved) {
+          try {
+            final decoded = jsonDecode(item);
+
+            if (decoded is Map) {
+              webSongs.add(
+                Song.fromJson(
+                  Map<String, dynamic>.from(decoded),
+                ),
+              );
+            }
+          } catch (e) {
+            debugPrint('Skipped invalid web song: $e');
+          }
+        }
+      }
+
+      if (webSongs.isEmpty) {
+        webSongs.add(
+          Song(
+            title: 'The Blessing',
+            artist: 'Kari Jobe feat. Cody Carnes',
+            key: 'G',
+            lyrics: '',
+            referenceUrl:
+                'https://tabs.ultimate-guitar.com/tab/elevation-worship/the-blessing-chords-3014201',
+          ),
+        );
+      }
+
+      songs
+        ..clear()
+        ..addAll(webSongs);
+
+      await prefs.setStringList(
+        'chordmate_songs',
+        webSongs.map((song) => jsonEncode(song.toJson())).toList(),
+      );
+    } else {
+      // NATIVE STORAGE: SQLite
       final database = SongDatabase.instance;
       final migrationDone =
           await database.hasCompletedLegacyMigration();
@@ -326,8 +375,7 @@ class _HomePageState extends State<HomePage> {
               title: 'The Blessing',
               artist: 'Kari Jobe feat. Cody Carnes',
               key: 'G',
-              lyrics:
-                  'PASTE YOUR OWN AUTHORIZED CHORDS AND LYRICS HERE',
+              lyrics: '',
               referenceUrl:
                   'https://tabs.ultimate-guitar.com/tab/elevation-worship/the-blessing-chords-3014201',
             ),
@@ -341,24 +389,35 @@ class _HomePageState extends State<HomePage> {
       songs
         ..clear()
         ..addAll(await database.getAllSongs());
-    } catch (e) {
-      debugPrint('Error loading songs from SQLite: $e');
     }
-
-    if (mounted) {
-      setState(() => loading = false);
-    }
+  } catch (e) {
+    debugPrint('Error loading songs: $e');
   }
 
-  Future<void> saveSongs() async {
+  if (mounted) {
+    setState(() => loading = false);
+  }
+}
+Future<void> saveSongs() async {
+  if (kIsWeb) {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setStringList(
+      'chordmate_songs',
+      songs.map((song) => jsonEncode(song.toJson())).toList(),
+    );
+  } else {
     await SongDatabase.instance.replaceAllSongs(songs);
   }
+}
 
   // Add a song selected from the Online tab.
   Future<void> addOnlineSong(
     String title,
     String artist,
     String referenceUrl,
+    String key,
+    String chordsAndLyrics,
   ) async {
     final exists = songs.any((song) {
       return song.title.trim().toLowerCase() ==
@@ -382,8 +441,8 @@ class _HomePageState extends State<HomePage> {
     final newSong = Song(
       title: title,
       artist: artist,
-      key: 'C',
-      lyrics: '',
+      key: normalizeKey(key),
+      lyrics: chordsAndLyrics,
       referenceUrl: referenceUrl,
       isUserAdded: true,
     );
@@ -1118,6 +1177,21 @@ bool isChordLine(String line) {
 
 String transposeLyrics(String lyrics, int semitones) {
   return lyrics.split('\n').map((line) {
+    final availableChordsPrefix = RegExp(
+      r'^(Available chords:\s*)(.*)$',
+      caseSensitive: false,
+    ).firstMatch(line);
+
+    if (availableChordsPrefix != null) {
+      final prefix = availableChordsPrefix.group(1)!;
+      final chordText = availableChordsPrefix.group(2)!;
+      final transposedChords = chordText.split(RegExp(r'(\s+)')).map((part) {
+        if (part.trim().isEmpty) return part;
+        return transposeChord(part, semitones);
+      }).join();
+      return '$prefix$transposedChords';
+    }
+
     if (isChordLine(line)) {
       return line.split(RegExp(r'(\s+)')).map((part) {
         if (part.trim().isEmpty) return part;
