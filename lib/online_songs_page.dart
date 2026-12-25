@@ -1,8 +1,11 @@
 
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 class OnlineSongsPage extends StatefulWidget {
   final void Function(
@@ -305,6 +308,142 @@ class _OnlineSongsPageState extends State<OnlineSongsPage> {
     );
   }
 
+  Future<void> openUltimateGuitarSearch() async {
+    final query = searchController.text.trim();
+    if (query.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a song title or artist first.')),
+      );
+      return;
+    }
+
+    final uri = Uri.https(
+      'www.ultimate-guitar.com',
+      '/search.php',
+      {
+        'search_type': 'title',
+        'value': query,
+      },
+    );
+
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> importChordProFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pro', 'cho', 'crd', 'txt'],
+        withData: true,
+      );
+
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null) {
+        throw Exception('Could not read the selected file. Try a text-based .pro or .cho file.');
+      }
+
+      final text = utf8.decode(bytes, allowMalformed: true);
+      importChordProText(text, fallbackTitle: file.name.replaceAll(RegExp(r'\.[^.]+$'), ''));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ChordPro import failed: $e')),
+      );
+    }
+  }
+
+  Future<void> pasteChordProText() async {
+    final controller = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF242424),
+        title: const Text('PASTE CHORDPRO'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: TextField(
+            controller: controller,
+            minLines: 8,
+            maxLines: 14,
+            decoration: const InputDecoration(
+              hintText: '{title: Amazing Grace}\\n{artist: Traditional}\\n\\n[C]Amazing [G]grace...',
+              alignLabelWithHint: true,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('IMPORT'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (text != null && text.trim().isNotEmpty) {
+      importChordProText(text);
+    }
+  }
+
+  void importChordProText(String source, {String fallbackTitle = 'Imported Song'}) {
+    var title = fallbackTitle.trim().isEmpty ? 'Imported Song' : fallbackTitle.trim();
+    var artist = 'Unknown Artist';
+    var key = 'C';
+    final body = <String>[];
+
+    for (final rawLine in source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n')) {
+      final directive = RegExp(r'^\s*\{\s*([a-zA-Z_]+)\s*:\s*(.*?)\s*\}\s*$').firstMatch(rawLine);
+      if (directive != null) {
+        final name = directive.group(1)!.toLowerCase();
+        final value = directive.group(2)!.trim();
+        if (name == 'title' && value.isNotEmpty) title = value;
+        if (name == 'artist' && value.isNotEmpty) artist = value;
+        if (name == 'key' && value.isNotEmpty) key = value;
+        if (name == 'comment' || name == 'c') body.add(value);
+        continue;
+      }
+
+      // Keep section labels; remove structural directives that are not lyrics.
+      if (RegExp(r'^\s*\{\s*(start_of_chorus|end_of_chorus|soc|eoc|start_of_verse|end_of_verse|sov|eov|new_song|ns)\s*\}\s*$', caseSensitive: false).hasMatch(rawLine)) {
+        final marker = rawLine.toLowerCase();
+        if (marker.contains('start_of_chorus') || marker.contains('{soc')) {
+          body.add('CHORUS');
+        } else if (marker.contains('start_of_verse') || marker.contains('{sov')) {
+          body.add('VERSE');
+        }
+        continue;
+      }
+
+      // Strip other metadata directives but leave inline [Chord] tags intact.
+      if (RegExp(r'^\s*\{[^}]*\}\s*$').hasMatch(rawLine)) continue;
+      body.add(rawLine);
+    }
+
+    final lyrics = body.join('\n').trim();
+    if (lyrics.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No lyrics or chord lines were found in this ChordPro content.')),
+      );
+      return;
+    }
+
+    widget.onAddSong(
+      title,
+      artist,
+      '',
+      key,
+      lyrics,
+    );
+
+  }
+
   List<Map<String, dynamic>> get filteredSongs {
     final query = searchController.text.trim().toLowerCase();
 
@@ -434,6 +573,43 @@ class _OnlineSongsPageState extends State<OnlineSongsPage> {
                   borderSide: BorderSide.none,
                 ),
               ),
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: openUltimateGuitarSearch,
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: const Text('ULTIMATE GUITAR SEARCH'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.orange,
+                    side: const BorderSide(color: Colors.orange),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: importChordProFile,
+                  icon: const Icon(Icons.upload_file, size: 18),
+                  label: const Text('IMPORT .PRO / .CHO'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.orange,
+                    side: const BorderSide(color: Colors.orange),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: pasteChordProText,
+                  icon: const Icon(Icons.content_paste, size: 18),
+                  label: const Text('PASTE CHORDPRO'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.orange,
+                    side: const BorderSide(color: Colors.orange),
+                  ),
+                ),
+              ],
             ),
           ),
 

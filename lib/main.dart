@@ -1206,6 +1206,50 @@ String transposeLyrics(String lyrics, int semitones) {
   }).join('\n');
 }
 
+// Convert inline ChordPro tags such as [C]Amazing [G]grace into
+// two aligned monospace rows so chords appear above the lyrics.
+String formatChordProForDisplay(String source) {
+  final output = <String>[];
+  final chordTag = RegExp(r'\[([A-G](?:#|b)?[^\]\r\n]*)\]');
+
+  for (final line in source.split('\n')) {
+    final matches = chordTag.allMatches(line).toList();
+    if (matches.isEmpty) {
+      output.add(line);
+      continue;
+    }
+
+    final lyrics = StringBuffer();
+    final chordRow = StringBuffer();
+    var sourcePosition = 0;
+    var lyricLength = 0;
+
+    for (final match in matches) {
+      final before = line.substring(sourcePosition, match.start);
+      lyrics.write(before);
+      lyricLength += before.length;
+
+      final chord = match.group(1)!;
+      final currentChordLength = chordRow.length;
+      if (currentChordLength < lyricLength) {
+        chordRow.write(' ' * (lyricLength - currentChordLength));
+      } else if (currentChordLength > lyricLength) {
+        chordRow.write(' ');
+      }
+      chordRow.write(chord);
+      sourcePosition = match.end;
+    }
+
+    final remaining = line.substring(sourcePosition);
+    lyrics.write(remaining);
+    output
+      ..add(chordRow.toString())
+      ..add(lyrics.toString());
+  }
+
+  return output.join('\n');
+}
+
 // ==================================================
 // SONG DETAILS PAGE
 // ==================================================
@@ -1390,7 +1434,9 @@ class _SongPageState extends State<SongPage> {
                     ? 'No chords or lyrics have been added yet.\n\n'
                         'Use EDIT to add authorized chords and lyrics, '
                         'or open the song reference.'
-                    : transposeLyrics(widget.song.lyrics, semitones),
+                    : formatChordProForDisplay(
+                        transposeLyrics(widget.song.lyrics, semitones),
+                      ),
                 style: const TextStyle(
                   fontSize: 17,
                   height: 1.8,
