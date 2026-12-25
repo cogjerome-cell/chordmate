@@ -1,4 +1,4 @@
-﻿workflows:
+workflows:
   chordmate-ios:
     name: Chordmate iOS Build
     max_build_duration: 60
@@ -15,5 +15,12 @@
       - name: Build iOS app
         script: flutter build ios --release --no-codesign
 
+      - name: Package IPA
+        script: |
+          cd build/ios/iphoneos
+          mkdir Payload
+          cp -r Runner.app Payload/
+          zip -r chordmate-unsigned.ipa Payload
+
     artifacts:
-      - build/ios/iphoneos/*.app
+      - build/ios/iphoneos/chordmate-unsigned.ipa
