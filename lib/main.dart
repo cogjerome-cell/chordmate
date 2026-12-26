@@ -8,15 +8,17 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:record/record.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as path;
 
-const Color black = Color(0xFF111111);
-const Color cardBlack = Color(0xFF242424);
-const Color orange = Color(0xFFFF8A00);
+const Color black = Color(0xFF000000);
+const Color cardBlack = Color(0xFF141414);
+const Color skyBlue = Color(0xFF4FC3F7);
 const Color mutedWhite = Colors.white54;
 
 // Built-in songs are bundled with the app and are available offline.
@@ -82,8 +84,8 @@ class ChordmateApp extends StatelessWidget {
         brightness: Brightness.dark,
         scaffoldBackgroundColor: black,
         colorScheme: const ColorScheme.dark(
-          primary: orange,
-          secondary: orange,
+          primary: skyBlue,
+          secondary: skyBlue,
           surface: cardBlack,
         ),
         appBarTheme: const AppBarTheme(
@@ -489,7 +491,7 @@ Future<void> saveSongs() async {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('This song is already in your library.'),
-          backgroundColor: orange,
+          backgroundColor: skyBlue,
         ),
       );
       return;
@@ -581,7 +583,7 @@ Future<void> saveSongs() async {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: orange,
+                backgroundColor: skyBlue,
                 foregroundColor: black,
               ),
               onPressed: () {
@@ -707,7 +709,7 @@ Future<void> saveSongs() async {
             ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: orange,
+                backgroundColor: skyBlue,
                 foregroundColor: black,
               ),
               onPressed: () async {
@@ -812,7 +814,7 @@ Future<void> saveSongs() async {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: orange,
+                backgroundColor: skyBlue,
                 foregroundColor: black,
               ),
               onPressed: () async {
@@ -931,7 +933,7 @@ void openAudioMixer() {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: selected ? orange : Colors.transparent,
+                color: selected ? skyBlue : Colors.transparent,
                 width: 3,
               ),
             ),
@@ -940,7 +942,7 @@ void openAudioMixer() {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: selected ? orange : mutedWhite,
+              color: selected ? skyBlue : mutedWhite,
               fontWeight:
                   selected ? FontWeight.bold : FontWeight.normal,
             ),
@@ -977,7 +979,7 @@ void openAudioMixer() {
               vertical: 6,
             ),
             leading: const CircleAvatar(
-              backgroundColor: orange,
+              backgroundColor: skyBlue,
               foregroundColor: black,
               child: Icon(Icons.music_note),
             ),
@@ -1031,7 +1033,7 @@ void openAudioMixer() {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => SongPage(song: song),
+                  builder: (_) => SongPage(song: song, onSave: saveSongs),
                 ),
               );
             },
@@ -1054,7 +1056,7 @@ void openAudioMixer() {
       appBar: AppBar(
         title: const Row(
           children: [
-            Icon(Icons.music_note, color: orange, size: 30),
+            Icon(Icons.music_note, color: skyBlue, size: 30),
             SizedBox(width: 8),
             Text(
               'CHORDMATE',
@@ -1068,22 +1070,22 @@ void openAudioMixer() {
         actions: [
           IconButton(
             tooltip: 'Import Songs',
-            icon: const Icon(Icons.library_add, color: orange),
+            icon: const Icon(Icons.library_add, color: skyBlue),
             onPressed: importSongs,
           ),
           IconButton(
             tooltip: 'Export Songs',
-            icon: const Icon(Icons.download, color: orange),
+            icon: const Icon(Icons.download, color: skyBlue),
             onPressed: exportSongs,
           ),
           IconButton(
             tooltip: 'Guitar Tuner',
-            icon: const Icon(Icons.graphic_eq, color: orange),
+            icon: const Icon(Icons.graphic_eq, color: skyBlue),
             onPressed: openTuner,
           ),
           IconButton(
             tooltip: 'Audio Mixer',
-            icon: const Icon(Icons.tune, color: orange),
+            icon: const Icon(Icons.tune, color: skyBlue),
             onPressed: openAudioMixer,
           ),
         ],
@@ -1091,7 +1093,7 @@ void openAudioMixer() {
       floatingActionButton: (selectedTab == 0 || selectedTab == 3)
           ? null
           : FloatingActionButton(
-              backgroundColor: orange,
+              backgroundColor: skyBlue,
               foregroundColor: black,
               onPressed: () => addSong(),
               child: const Icon(Icons.add),
@@ -1099,7 +1101,7 @@ void openAudioMixer() {
       bottomNavigationBar: createdByFooter(),
       body: loading
           ? const Center(
-              child: CircularProgressIndicator(color: orange),
+              child: CircularProgressIndicator(color: skyBlue),
             )
           : Column(
               children: [
@@ -1298,8 +1300,9 @@ String formatChordProForDisplay(String source) {
 
 class SongPage extends StatefulWidget {
   final Song song;
+  final Future<void> Function()? onSave;
 
-  const SongPage({super.key, required this.song});
+  const SongPage({super.key, required this.song, this.onSave});
 
   @override
   State<SongPage> createState() => _SongPageState();
@@ -1307,32 +1310,88 @@ class SongPage extends StatefulWidget {
 
 class _SongPageState extends State<SongPage> {
   int semitones = 0;
+  int rating = 0;
+  double fontSize = 17;
   int bpm = 100;
-  Timer? metronome;
   int beat = 0;
   bool playing = false;
+  bool showMetronome = false;
+  Timer? metronome;
+  final AudioPlayer click = AudioPlayer();
+
+  String get prefKey => 'songpref|${widget.song.title}|${widget.song.artist}';
+
+  @override
+  void initState() {
+    super.initState();
+    click.setReleaseMode(ReleaseMode.stop);
+    click.setSource(AssetSource('sounds/click.wav'));
+    loadSongSettings();
+  }
+
+  Future<void> loadSongSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(prefKey);
+    if (saved == null || saved.length != 3 || !mounted) return;
+    setState(() {
+      semitones = int.tryParse(saved[0]) ?? 0;
+      fontSize = double.tryParse(saved[1]) ?? 17;
+      rating = int.tryParse(saved[2]) ?? 0;
+    });
+  }
+
+  Future<void> saveSong() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(prefKey, ['$semitones', '$fontSize', '$rating']);
+    widget.song.favorite = true;
+    await widget.onSave?.call();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Song saved to favorites.')),
+    );
+  }
+
+  String get displayLyrics => formatChordProForDisplay(
+        transposeLyrics(widget.song.lyrics, semitones),
+      );
+
+  Future<void> shareSong() async {
+    final box = context.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(ShareParams(
+      text: '${widget.song.title} - ${widget.song.artist}\n'
+          'Key: ${transposeNote(widget.song.key, semitones)}\n\n'
+          '$displayLyrics',
+      sharePositionOrigin:
+          box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+    ));
+  }
+
+  Future<void> tick() async {
+    await click.stop();
+    await click.setVolume(beat == 0 ? 1.0 : 0.5);
+    await click.resume();
+  }
 
   void startMetronome() {
     metronome?.cancel();
-
     setState(() {
       playing = true;
       beat = 0;
     });
-
+    tick();
     metronome = Timer.periodic(
       Duration(milliseconds: (60000 / bpm).round()),
       (_) {
-        if (mounted) {
-          setState(() => beat = (beat + 1) % 4);
-        }
+        if (!mounted) return;
+        setState(() => beat = (beat + 1) % 4);
+        tick();
       },
     );
   }
 
   void stopMetronome() {
     metronome?.cancel();
-
+    click.stop();
     setState(() {
       playing = false;
       beat = 0;
@@ -1342,228 +1401,153 @@ class _SongPageState extends State<SongPage> {
   @override
   void dispose() {
     metronome?.cancel();
+    click.dispose();
     super.dispose();
+  }
+
+  Widget panel(Widget child) => Card(
+        color: cardBlack,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: skyBlue, width: 0.6),
+        ),
+        child: Padding(padding: const EdgeInsets.all(12), child: child),
+      );
+
+  Widget floatingMetronome() {
+    if (!showMetronome) {
+      return FloatingActionButton(
+        backgroundColor: skyBlue,
+        foregroundColor: black,
+        onPressed: () => setState(() => showMetronome = true),
+        child: const Icon(Icons.av_timer),
+      );
+    }
+    return SizedBox(
+      width: 260,
+      child: panel(Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(children: [
+            Expanded(child: Text('$bpm BPM', style: const TextStyle(fontSize: 22))),
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(() => showMetronome = false),
+            ),
+          ]),
+          Slider(
+            value: bpm.toDouble(),
+            min: 40,
+            max: 240,
+            activeColor: skyBlue,
+            onChanged: (value) => setState(() => bpm = value.round()),
+            onChangeEnd: (_) {
+              if (playing) startMetronome();
+            },
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (var i = 0; i < 4; i++)
+                CircleAvatar(
+                  radius: 9,
+                  backgroundColor:
+                      playing && beat == i ? skyBlue : Colors.white24,
+                ),
+              IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor: skyBlue,
+                  foregroundColor: black,
+                ),
+                onPressed: playing ? stopMetronome : startMetronome,
+                icon: Icon(playing ? Icons.stop : Icons.play_arrow),
+              ),
+            ],
+          ),
+        ],
+      )),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentKey = transposeNote(widget.song.key, semitones);
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SONG DETAILS'),
-        actions: [
-          if (widget.song.referenceUrl.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.open_in_new, color: orange),
-              onPressed: () async {
-                final uri = Uri.tryParse(widget.song.referenceUrl);
-
-                if (uri != null && await canLaunchUrl(uri)) {
-                  await launchUrl(
-                    uri,
-                    mode: LaunchMode.externalApplication,
-                  );
-                }
-              },
-            ),
-        ],
-      ),
+      appBar: AppBar(title: Text(widget.song.title)),
       bottomNavigationBar: createdByFooter(),
+      floatingActionButton: floatingMetronome(),
       body: ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 220),
         children: [
-          Text(
-            widget.song.title,
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            widget.song.artist,
-            style: const TextStyle(color: mutedWhite),
-          ),
-          const SizedBox(height: 24),
-
-          // KEY AND TRANSPOSE
-          Card(
-            color: cardBlack,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  const Text(
-                    'CURRENT KEY',
-                    style: TextStyle(
-                      color: mutedWhite,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    currentKey,
-                    style: const TextStyle(
-                      color: orange,
-                      fontSize: 42,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text('Original Key: ${widget.song.key}'),
-                  const SizedBox(height: 15),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton.filled(
-                        style: IconButton.styleFrom(
-                          backgroundColor: orange,
-                          foregroundColor: black,
-                        ),
-                        onPressed: () {
-                          setState(() => semitones--);
-                        },
-                        icon: const Icon(Icons.remove),
-                      ),
-                      const SizedBox(width: 25),
-                      Text(
-                        '${semitones > 0 ? '+' : ''}$semitones semitones',
-                        style: const TextStyle(fontSize: 18),
-                      ),
-                      const SizedBox(width: 25),
-                      IconButton.filled(
-                        style: IconButton.styleFrom(
-                          backgroundColor: orange,
-                          foregroundColor: black,
-                        ),
-                        onPressed: () {
-                          setState(() => semitones++);
-                        },
-                        icon: const Icon(Icons.add),
-                      ),
-                    ],
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      setState(() => semitones = 0);
-                    },
-                    child: const Text('RESET ORIGINAL KEY'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // CHORDS AND LYRICS
-          const Text(
-            'CHORDS & LYRICS',
-            style: TextStyle(
-              color: orange,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Card(
-            color: cardBlack,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SelectableText(
-                widget.song.lyrics.isEmpty
-                    ? 'No chords or lyrics have been added yet.\n\n'
-                        'Use EDIT to add authorized chords and lyrics, '
-                        'or open the song reference.'
-                    : formatChordProForDisplay(
-                        transposeLyrics(widget.song.lyrics, semitones),
-                      ),
-                style: const TextStyle(
-                  fontSize: 17,
-                  height: 1.8,
-                  fontFamily: 'monospace',
+          Text(widget.song.artist, style: const TextStyle(color: mutedWhite)),
+          panel(Column(children: [
+            Row(children: [
+              Expanded(
+                child: Text(
+                  'KEY: ${transposeNote(widget.song.key, semitones)}',
+                  style: const TextStyle(
+                      color: skyBlue, fontSize: 24, fontWeight: FontWeight.bold),
                 ),
               ),
-            ),
-          ),
-
-          const SizedBox(height: 25),
-
-          // METRONOME
-          const Text(
-            'METRONOME',
-            style: TextStyle(
-              color: orange,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1,
-            ),
-          ),
-          Card(
-            color: cardBlack,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Text(
-                    '$bpm BPM',
-                    style: const TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Slider(
-                    value: bpm.toDouble(),
-                    min: 40,
-                    max: 240,
-                    divisions: 200,
-                    activeColor: orange,
-                    label: '$bpm',
-                    onChanged: (value) {
-                      setState(() => bpm = value.round());
-
-                      if (playing) startMetronome();
-                    },
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: List.generate(
-                      4,
-                      (index) => CircleAvatar(
-                        radius: 16,
-                        backgroundColor:
-                            playing && beat == index
-                                ? orange
-                                : Colors.white24,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: orange,
-                      foregroundColor: black,
-                    ),
-                    onPressed:
-                        playing ? stopMetronome : startMetronome,
-                    icon: Icon(
-                      playing ? Icons.stop : Icons.play_arrow,
-                    ),
-                    label: Text(playing ? 'STOP' : 'START'),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Visual beat indicator. No audible click.',
-                    style: TextStyle(
-                      color: mutedWhite,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+              IconButton(
+                icon: const Icon(Icons.remove, color: skyBlue),
+                onPressed: () => setState(() => semitones--),
               ),
+              TextButton(
+                onPressed: () => setState(() => semitones = 0),
+                child: Text('${semitones > 0 ? '+' : ''}$semitones'),
+              ),
+              IconButton(
+                icon: const Icon(Icons.add, color: skyBlue),
+                onPressed: () => setState(() => semitones++),
+              ),
+            ]),
+            Row(children: [
+              const Text('Rating'),
+              for (var i = 1; i <= 5; i++)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(i <= rating ? Icons.star : Icons.star_border,
+                      color: skyBlue),
+                  onPressed: () => setState(() => rating = i),
+                ),
+            ]),
+            Row(children: [
+              const Text('Font size'),
+              Expanded(
+                child: Slider(
+                  value: fontSize,
+                  min: 12,
+                  max: 30,
+                  divisions: 18,
+                  activeColor: skyBlue,
+                  onChanged: (value) => setState(() => fontSize = value),
+                ),
+              ),
+              Text('${fontSize.round()}'),
+            ]),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: shareSong,
+                  icon: const Icon(Icons.share),
+                  label: const Text('SHARE'),
+                ),
+                FilledButton.icon(
+                  onPressed: saveSong,
+                  icon: const Icon(Icons.save),
+                  label: const Text('SAVE SONG'),
+                ),
+              ],
             ),
-          ),
+          ])),
+          panel(SelectableText(
+            widget.song.lyrics.isEmpty
+                ? 'No chords or lyrics have been added yet.'
+                : displayLyrics,
+            style: TextStyle(
+                fontSize: fontSize, height: 1.8, fontFamily: 'monospace'),
+          )),
         ],
       ),
     );
@@ -1777,7 +1761,7 @@ class _TunerPageState extends State<TunerPage> {
             child: Text(
               'STANDARD GUITAR TUNING',
               style: TextStyle(
-                color: orange,
+                color: skyBlue,
                 letterSpacing: 2,
                 fontWeight: FontWeight.bold,
               ),
@@ -1793,7 +1777,7 @@ class _TunerPageState extends State<TunerPage> {
                   Text(
                     detectedNote,
                     style: const TextStyle(
-                      color: orange,
+                      color: skyBlue,
                       fontSize: 65,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1824,7 +1808,7 @@ class _TunerPageState extends State<TunerPage> {
                     style: TextStyle(
                       color: status == 'IN TUNE'
                           ? Colors.greenAccent
-                          : orange,
+                          : skyBlue,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -1836,7 +1820,7 @@ class _TunerPageState extends State<TunerPage> {
           const Text(
             'STANDARD TUNING',
             style: TextStyle(
-              color: orange,
+              color: skyBlue,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1850,7 +1834,7 @@ class _TunerPageState extends State<TunerPage> {
                     backgroundColor: cardBlack,
                     child: Text(
                       string['name'] as String,
-                      style: const TextStyle(color: orange),
+                      style: const TextStyle(color: skyBlue),
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -1865,7 +1849,7 @@ class _TunerPageState extends State<TunerPage> {
           const SizedBox(height: 25),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: orange,
+              backgroundColor: skyBlue,
               foregroundColor: black,
               padding: const EdgeInsets.all(15),
             ),
