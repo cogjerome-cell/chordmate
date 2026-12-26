@@ -1,0 +1,101 @@
+﻿[
+    {
+        "lyrics":  "[G]Amazing [G7]grace, how [C]sweet the [G]sound\nThat [G]saved a [D]wretch like [G]me\nI [G]once was [G7]lost, but [C]now am [G]found\nWas [G]blind, but [D]now I [G]see\n\n\u0027Twas [G]grace that [G7]taught my [C]heart to [G]fear\nAnd [G]grace my [D]fears re[G]lieved\nHow [G]precious [G7]did that [C]grace ap[G]pear\nThe [G]hour I [D]first be[G]lieved",
+        "artist":  "John Newton (Traditional)",
+        "referenceUrl":  "Public-domain hymn text; traditional chord arrangement.",
+        "key":  "G",
+        "isUserAdded":  false,
+        "title":  "Amazing Grace",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nC, G/B, Am, F, G, Em7, Dm, C/E, Em\n\nFull lyrics and exact chord placements are not included. Add an authorized copy to use the complete offline song.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://www.guitartabsexplorer.com/cog-worship/apaw-chords",
+        "key":  "C",
+        "isUserAdded":  false,
+        "title":  "Apaw",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nE, A, C#m, B, E/G#, F#m, G#m\n\nChord reference is based on a community chart. Verify the arrangement against the recording. Full lyrics are not included.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://guitarsongs.club/song/111853",
+        "key":  "E",
+        "isUserAdded":  false,
+        "title":  "Oh Yahweh",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nBm, G, D, A, F#\n\nChord reference is based on a community chart. Verify the arrangement against the recording. Full lyrics are not included.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://www.musikord.com/chords/cog-worship/double-portion.html",
+        "key":  "Bm",
+        "isUserAdded":  false,
+        "title":  "Double Portion",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nAm, F, C, Em, G, F/E\n\nChord reference is based on a community chart. Verify the arrangement against the recording. Full lyrics are not included.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://www.guitartabsexplorer.com/cog-worship/forward-chords",
+        "key":  "Am",
+        "isUserAdded":  false,
+        "title":  "Forward",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nG, D, Gsus2, A, Bm, D/F#, D2/F#, Em, Asus4\n\nChord reference is based on a community chart. Verify the arrangement against the recording. Full lyrics are not included.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://www.guitartabsexplorer.com/cog-worship/power-chords",
+        "key":  "G",
+        "isUserAdded":  false,
+        "title":  "Power",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nB, F, Bm, Fm, Cm, F#, Gm, G, F#m, C#m, Gsus4, Fsus2, Fadd9\n\nThis community chart has a distinctive arrangement. Verify the key and chords against your preferred recording. Full lyrics are not included.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://www.wikisongbook.com/cog-worship/shekinah-glory",
+        "key":  "B",
+        "isUserAdded":  false,
+        "title":  "Shekinah Glory",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nB, E, C#m7, Asus2, F#, G#m7, Emaj7#11\n\nChord reference is based on a community chart in B. Alternate charts may use different keys. Full lyrics are not included.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://www.chords-and-tabs.net/song/name/cog-worship-gods-people",
+        "key":  "B",
+        "isUserAdded":  false,
+        "title":  "God\u0027s People",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS NOT VERIFIED\nA reliable chord chart and original key have not yet been confirmed. Full lyrics are not included. Add an authorized lyric copy and verified chords when available.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://www.youtube.com/watch?v=n76KHSk3i-c",
+        "key":  "Not verified",
+        "isUserAdded":  false,
+        "title":  "I Give My Praise",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nD, A, Bm, G, Em, A/C#, E/G#, E, Asus2, C#m\n\nThe chart includes a modulation from D to E. Verify the arrangement against the recording. Full lyrics are not included.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://www.psalmnote.com/song/yahweh-oh-chords-cog-worship",
+        "key":  "D",
+        "isUserAdded":  false,
+        "title":  "Yahweh Oh",
+        "favorite":  false
+    },
+    {
+        "lyrics":  "CHORDS (REFERENCE ONLY)\nD, A, G, Bm, Em, F#m\n\nChord reference is based on a COG Worship recording chart. Verify the arrangement against the recording. Full lyrics are not included.",
+        "artist":  "COG Worship",
+        "referenceUrl":  "https://chordu.com/chords-tabs-my-hallelujah-tbrncl-vol-1-visual-album-cog-worship-id_HpLqIuS-8Sg",
+        "key":  "D",
+        "isUserAdded":  false,
+        "title":  "My Hallelujah",
+        "favorite":  false
+    }
+]
