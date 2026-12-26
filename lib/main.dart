@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:share_plus/share_plus.dart';
+import 'click_stub.dart' if (dart.library.js_interop) 'click_web.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:record/record.dart';
@@ -1378,19 +1379,24 @@ class _SongPageState extends State<SongPage> {
       playing = true;
       beat = 0;
     });
-    tick();
+    if (kIsWeb) {
+      playLoop(barDataUri(bpm));
+    } else {
+      tick();
+    }
     metronome = Timer.periodic(
       Duration(milliseconds: (60000 / bpm).round()),
       (_) {
         if (!mounted) return;
         setState(() => beat = (beat + 1) % 4);
-        tick();
+        if (!kIsWeb) tick();
       },
     );
   }
 
   void stopMetronome() {
     metronome?.cancel();
+    stopLoop();
     click.stop();
     setState(() {
       playing = false;
@@ -1401,6 +1407,7 @@ class _SongPageState extends State<SongPage> {
   @override
   void dispose() {
     metronome?.cancel();
+    stopLoop();
     click.dispose();
     super.dispose();
   }
