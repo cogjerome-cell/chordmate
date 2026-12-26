@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:file_picker/file_picker.dart';
 import 'click_stub.dart' if (dart.library.js_interop) 'click_web.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -953,6 +954,35 @@ void openAudioMixer() {
     );
   }
 
+  Widget buildArtistList() {
+    final groups = <String, List<Song>>{};
+    for (final song in displayedSongs) {
+      final name = song.artist.trim().isEmpty ? 'Unknown' : song.artist.trim();
+      groups.putIfAbsent(name, () => []).add(song);
+    }
+    final names = groups.keys.toList()..sort();
+    return ListView(children: [
+      for (final name in names)
+        ExpansionTile(
+          leading: const Icon(Icons.person, color: skyBlue),
+          title: Text('$name (${groups[name]!.length})'),
+          children: [
+            for (final song in groups[name]!)
+              ListTile(
+                title: Text(song.title),
+                trailing: Text(song.key),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SongPage(song: song, onSave: saveSongs),
+                  ),
+                ),
+              ),
+          ],
+        ),
+    ]);
+  }
+
   Widget buildSongList() {
     if (displayedSongs.isEmpty) {
       return const Center(
@@ -1091,7 +1121,7 @@ void openAudioMixer() {
           ),
         ],
       ),
-      floatingActionButton: (selectedTab == 0 || selectedTab == 3)
+      floatingActionButton: (selectedTab == 0 || selectedTab == 3 || selectedTab == 4)
           ? null
           : FloatingActionButton(
               backgroundColor: skyBlue,
@@ -1126,6 +1156,7 @@ void openAudioMixer() {
                     tabButton('My Songs', 1),
                     tabButton('Favorites', 2),
                     tabButton('Online', 3),
+                    tabButton('Artists', 4),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -1134,7 +1165,9 @@ void openAudioMixer() {
                       ? OnlineSongsPage(
                           onAddSong: addOnlineSong,
                         )
-                      : buildSongList(),
+                      : selectedTab == 4
+                          ? buildArtistList()
+                          : buildSongList(),
                 ),
               ],
             ),
@@ -1614,6 +1647,7 @@ class _SongPageState extends State<SongPage> {
               ],
             ),
           ])),
+          const MusicPlayerCard(),
           if (widget.song.lyrics.isEmpty)
             panel(const Text('No chords or lyrics have been added yet.')),
           for (final entry in sections.asMap().entries)
@@ -1968,3 +2002,75 @@ class _TunerPageState extends State<TunerPage> {
 
 
 
+
+class MusicPlayerCard extends StatefulWidget {
+  const MusicPlayerCard({super.key});
+
+  @override
+  State<MusicPlayerCard> createState() => _MusicPlayerCardState();
+}
+
+class _MusicPlayerCardState extends State<MusicPlayerCard> {
+  final AudioPlayer player = AudioPlayer();
+  String? name;
+  bool playing = false;
+
+  Future<void> pick() async {
+    final result = await FilePicker.platform
+        .pickFiles(type: FileType.audio, withData: kIsWeb);
+    if (result == null || !mounted) return;
+    final file = result.files.single;
+    if (kIsWeb) {
+      loadMusic(file.bytes!, file.extension ?? 'mp3');
+    } else {
+      await player.setSource(DeviceFileSource(file.path!));
+    }
+    setState(() {
+      name = file.name;
+      playing = false;
+    });
+  }
+
+  void toggle() {
+    if (kIsWeb) {
+      playing ? pauseMusic() : playMusic();
+    } else {
+      playing ? player.pause() : player.resume();
+    }
+    setState(() => playing = !playing);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    player.setReleaseMode(ReleaseMode.stop);
+    player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => playing = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    pauseMusic();
+    player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: cardBlack,
+      child: ListTile(
+        leading: IconButton(
+          icon: Icon(playing ? Icons.pause : Icons.play_arrow, color: skyBlue),
+          onPressed: name == null ? null : toggle,
+        ),
+        title: Text(name ?? 'Play music'),
+        trailing: IconButton(
+          icon: const Icon(Icons.library_music, color: skyBlue),
+          onPressed: pick,
+        ),
+      ),
+    );
+  }
+}

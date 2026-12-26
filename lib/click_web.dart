@@ -50,3 +50,19 @@ void stopLoop() {
   _audio?.pause();
   _audio = null;
 }
+web.HTMLAudioElement? _music;
+
+void loadMusic(Uint8List bytes, String type) {
+  _music?.pause();
+  final mime = type == 'mp3' ? 'mpeg' : (type == 'm4a' ? 'mp4' : type);
+  _music = web.HTMLAudioElement()
+    ..src = 'data:audio/$mime;base64,${base64Encode(bytes)}';
+}
+
+void playMusic() {
+  _music?.play();
+}
+
+void pauseMusic() {
+  _music?.pause();
+}
