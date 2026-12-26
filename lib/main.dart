@@ -1352,9 +1352,57 @@ class _SongPageState extends State<SongPage> {
     );
   }
 
-  String get displayLyrics => formatChordProForDisplay(
-        transposeLyrics(widget.song.lyrics, semitones),
-      );
+  final Map<int, GlobalKey> sectionKeys = {};
+
+  // Splits the song at header lines such as [Chorus] or "Verse 2".
+  List<MapEntry<String, String>> get sections {
+    final header = RegExp(
+      r'^\[?\s*((intro|verse|pre[- ]?chorus|chorus|bridge|refrain|coda|outro|tag|vamp|interlude|rap|post[- ]?rap)\b[^\[\]]{0,25}?)\s*\]?\s*:?$',
+      caseSensitive: false,
+    );
+    final result = <MapEntry<String, String>>[];
+    var title = '';
+    var body = <String>[];
+    var verses = 0;
+    void flush() {
+      final text = body.join('\n').trimRight();
+      if (title.isNotEmpty || text.trim().isNotEmpty) {
+        result.add(MapEntry(title, text));
+      }
+      body = [];
+    }
+
+    for (final line in widget.song.lyrics.split('\n')) {
+      final match = header.firstMatch(line.trim());
+      if (match == null) {
+        body.add(line);
+        continue;
+      }
+      flush();
+      title = match.group(1)!.trim().toUpperCase();
+      if (title.startsWith('VERSE')) {
+        verses++;
+        if (title == 'VERSE') title = 'VERSE $verses';
+      }
+    }
+    flush();
+    return result;
+  }
+
+  String formatBody(String text) =>
+      formatChordProForDisplay(transposeLyrics(text, semitones));
+
+  String get displayLyrics => sections
+      .map((part) => '${part.key}\n${formatBody(part.value)}'.trim())
+      .join('\n\n');
+
+  void goToSection(int index) {
+    final target = sectionKeys[index]?.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(target,
+          duration: const Duration(milliseconds: 400));
+    }
+  }
 
   Future<void> shareSong() async {
     final box = context.findRenderObject() as RenderBox?;
@@ -1482,9 +1530,27 @@ class _SongPageState extends State<SongPage> {
       appBar: AppBar(title: Text(widget.song.title)),
       bottomNavigationBar: createdByFooter(),
       floatingActionButton: floatingMetronome(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 220),
-        children: [
+      body: Column(children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            for (final entry in sections.asMap().entries)
+              if (entry.value.key.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    label: Text(entry.value.key),
+                    side: const BorderSide(color: skyBlue),
+                    onPressed: () => goToSection(entry.key),
+                  ),
+                ),
+          ]),
+        ),
+        Expanded(child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+            16, 8, 16, MediaQuery.of(context).size.height * 0.7),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(widget.song.artist, style: const TextStyle(color: mutedWhite)),
           panel(Column(children: [
             Row(children: [
@@ -1548,15 +1614,31 @@ class _SongPageState extends State<SongPage> {
               ],
             ),
           ])),
-          panel(SelectableText(
-            widget.song.lyrics.isEmpty
-                ? 'No chords or lyrics have been added yet.'
-                : displayLyrics,
-            style: TextStyle(
-                fontSize: fontSize, height: 1.8, fontFamily: 'monospace'),
-          )),
-        ],
-      ),
+          if (widget.song.lyrics.isEmpty)
+            panel(const Text('No chords or lyrics have been added yet.')),
+          for (final entry in sections.asMap().entries)
+            KeyedSubtree(
+              key: sectionKeys.putIfAbsent(entry.key, () => GlobalKey()),
+              child: panel(Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (entry.value.key.isNotEmpty)
+                    Text(entry.value.key,
+                        style: const TextStyle(
+                            color: skyBlue, fontWeight: FontWeight.bold)),
+                  SelectableText(
+                    formatBody(entry.value.value),
+                    style: TextStyle(
+                        fontSize: fontSize,
+                        height: 1.8,
+                        fontFamily: 'monospace'),
+                  ),
+                ],
+              )),
+            ),
+        ]),
+        )),
+      ]),
     );
   }
 }
