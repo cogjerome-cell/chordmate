@@ -1,4 +1,4 @@
-﻿import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'audio_mixer_page.dart';
 import 'online_songs_page.dart';
 import 'dart:async';
@@ -391,10 +391,15 @@ Future<void> loadSongs() async {
     // Merge bundled songs without deleting or overwriting existing songs.
     final builtIns = await loadBuiltInSongs();
     for (final builtIn in builtIns) {
-      final exists = songs.any((song) =>
+      final i = songs.indexWhere((song) =>
           song.title.trim().toLowerCase() == builtIn.title.trim().toLowerCase() &&
           song.artist.trim().toLowerCase() == builtIn.artist.trim().toLowerCase());
-      if (!exists) songs.add(builtIn);
+      if (i == -1) {
+        songs.add(builtIn);
+      } else if (!songs[i].isUserAdded) {
+        builtIn.favorite = songs[i].favorite;
+        songs[i] = builtIn;
+      }
     }
 
     // Persist the merged list so built-in favorites are stored with user songs.
